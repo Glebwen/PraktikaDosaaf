@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/navigation_home">
+
+    <fragment
+        android:id="@+id/navigation_home"
+        android:name="com.example.dosaafinstructor.ui.home.HomeFragment"
+        android:label="Главная" />
+
+    <fragment
+        android:id="@+id/navigation_schedule"
+        android:name="com.example.dosaafinstructor.ui.schedule.ScheduleFragment"
+        android:label="Расписание" />
+
+    <fragment
+        android:id="@+id/navigation_students"
+        android:name="com.example.dosaafinstructor.ui.students.StudentsFragment"
+        android:label="Курсанты" />
+
+    <fragment
+        android:id="@+id/navigation_vehicles"
+        android:name="com.example.dosaafinstructor.ui.vehicles.VehiclesFragment"
+        android:label="Транспорт" />
+
+    <fragment
+        android:id="@+id/navigation_history"
+        android:name="com.example.dosaafinstructor.ui.history.HistoryFragment"
+        android:label="История" />
+
+</navigation>

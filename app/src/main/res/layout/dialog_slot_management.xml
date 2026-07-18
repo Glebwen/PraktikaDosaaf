@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:background="@color/white">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Управление слотом"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:textColor="@color/black"
+        android:layout_marginBottom="16dp" />
+
+    <!-- Время -->
+    <TextView
+        android:id="@+id/tvSlotTime"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="09:00 - 11:00"
+        android:textSize="16sp"
+        android:textColor="@color/black"
+        android:layout_marginBottom="4dp" />
+
+    <!-- Автомобиль с категорией -->
+    <TextView
+        android:id="@+id/tvSlotVehicle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Lada Vesta (Категория: B)"
+        android:textSize="14sp"
+        android:textColor="@color/gray_600"
+        android:layout_marginBottom="8dp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/gray_400"
+        android:layout_marginVertical="8dp" />
+
+    <!-- Статус -->
+    <TextView
+        android:id="@+id/tvSlotStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Статус: Свободен"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:layout_marginBottom="4dp" />
+
+    <!-- Курсант с категорией -->
+    <TextView
+        android:id="@+id/tvSlotStudent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Курсант: Иванов Иван (Категория: B)"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:layout_marginBottom="16dp"
+        android:visibility="gone" />
+
+    <!-- Контейнер для кнопок -->
+    <LinearLayout
+        android:id="@+id/llButtons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginTop="8dp" />
+
+</LinearLayout>

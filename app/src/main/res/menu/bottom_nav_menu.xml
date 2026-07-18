@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/navigation_home"
+        android:icon="@drawable/ic_home"
+        android:title="Главная" />
+    <item
+        android:id="@+id/navigation_schedule"
+        android:icon="@drawable/ic_calendar"
+        android:title="Расписание" />
+    <item
+        android:id="@+id/navigation_students"
+        android:icon="@drawable/ic_students"
+        android:title="Курсанты" />
+    <item
+        android:id="@+id/navigation_vehicles"
+        android:icon="@drawable/ic_car"
+        android:title="Транспорт" />
+    <item
+        android:id="@+id/navigation_history"
+        android:icon="@drawable/ic_history"
+        android:title="История" />
+</menu>
