@@ -1,12 +1,12 @@
 package com.example.dosaafinstructor.ui.history
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.example.dosaafinstructor.R
 import com.example.dosaafinstructor.data.models.HistoryItem
-import com.example.dosaafinstructor.data.models.HistoryStatus
 import com.example.dosaafinstructor.databinding.ItemHistoryBinding
 
 class HistoryAdapter(
@@ -39,19 +39,56 @@ class HistoryAdapter(
 
         fun bind(item: HistoryItem) {
             binding.apply {
-                tvDateTime.text = "${item.date} ${item.startTime} - ${item.endTime}"
-                tvStudent.text = item.studentName
-                tvVehicle.text = "${item.vehicleName} (Категория: ${item.vehicleCategory})"
+                tvDateTime.text = "${item.slot_date} ${item.start_time} - ${item.end_time}"
 
-                when (item.status) {
-                    HistoryStatus.COMPLETED -> {
-                        tvStatus.text = "Проведено"
+                // Показываем студента, если он есть
+                if (item.student_name != null) {
+                    tvStudent.text = item.student_name
+                    tvStudent.visibility = View.VISIBLE
+                } else {
+                    tvStudent.visibility = View.GONE
+                }
+
+                tvVehicle.text = "${item.brand} ${item.model} (Категория: ${item.vehicle_category})"
+
+                // Показываем описание изменения
+                tvChangeText.text = item.change_text ?: "Изменение статуса"
+
+                // Настройка иконки и цвета в зависимости от нового статуса
+                when (item.new_status) {
+                    "completed" -> {
+                        tvStatus.text = "✅ Проведено"
                         tvStatus.setTextColor(ContextCompat.getColor(root.context, R.color.green))
                         ivStatusIcon.setImageResource(R.drawable.ic_check_circle)
                     }
-                    HistoryStatus.NO_SHOW -> {
-                        tvStatus.text = "Неявка"
+                    "booked" -> {
+                        tvStatus.text = "📌 Забронирован"
+                        tvStatus.setTextColor(ContextCompat.getColor(root.context, R.color.blue))
+                        ivStatusIcon.setImageResource(R.drawable.ic_calendar)
+                    }
+                    "cancelled" -> {
+                        tvStatus.text = "❌ Отменено"
+                        tvStatus.setTextColor(ContextCompat.getColor(root.context, R.color.red))
+                        ivStatusIcon.setImageResource(R.drawable.ic_cancel_circle)
+                    }
+                    "no_show_unresolved" -> {
+                        tvStatus.text = "⚠️ Неявка (не урег.)"
                         tvStatus.setTextColor(ContextCompat.getColor(root.context, R.color.orange))
+                        ivStatusIcon.setImageResource(R.drawable.ic_cancel_circle)
+                    }
+                    "no_show_resolved" -> {
+                        tvStatus.text = "✅ Неявка (урег.)"
+                        tvStatus.setTextColor(ContextCompat.getColor(root.context, R.color.green_dark))
+                        ivStatusIcon.setImageResource(R.drawable.ic_check_circle)
+                    }
+                    "free" -> {
+                        tvStatus.text = "🔄 Освобожден"
+                        tvStatus.setTextColor(ContextCompat.getColor(root.context, R.color.gray_600))
+                        ivStatusIcon.setImageResource(R.drawable.ic_cancel_circle)
+                    }
+                    else -> {
+                        tvStatus.text = item.new_status
+                        tvStatus.setTextColor(ContextCompat.getColor(root.context, R.color.gray_600))
                         ivStatusIcon.setImageResource(R.drawable.ic_cancel_circle)
                     }
                 }

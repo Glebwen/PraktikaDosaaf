@@ -5,14 +5,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.example.dosaafinstructor.R
-import com.example.dosaafinstructor.data.models.Student
+import com.example.dosaafinstructor.data.models.HistoryResponse
+import com.example.dosaafinstructor.data.models.StudentsResponse
+import com.example.dosaafinstructor.data.network.ApiClient
 import com.example.dosaafinstructor.databinding.FragmentHistoryBinding
+import com.example.dosaafinstructor.utils.TokenManager
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -23,6 +27,7 @@ class HistoryFragment : Fragment() {
 
     private lateinit var viewModel: HistoryViewModel
     private lateinit var adapter: HistoryAdapter
+    private lateinit var tokenManager: TokenManager
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -36,11 +41,12 @@ class HistoryFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        tokenManager = TokenManager(requireContext())
         viewModel = ViewModelProvider(this)[HistoryViewModel::class.java]
 
         setupRecyclerView()
         setupFilterButtons()
-        observeData()
+        loadData()
     }
 
     private fun setupRecyclerView() {
@@ -52,27 +58,114 @@ class HistoryFragment : Fragment() {
     }
 
     private fun setupFilterButtons() {
-        // Фильтр по курсанту
         binding.btnFilterStudent.setOnClickListener {
             showStudentFilterDialog()
         }
 
-        // Фильтр по дате
         binding.btnFilterDate.setOnClickListener {
             showDateFilterDialog()
         }
 
-        // Сброс фильтров
         binding.btnClearFilters.setOnClickListener {
             viewModel.clearFilters()
             updateFilterLabels()
-            showToast("Фильтры сброшены")
+            Toast.makeText(requireContext(), "Фильтры сброшены", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun loadData() {
+        val token = tokenManager.getToken()
+        if (token == null) {
+            showError("Ошибка авторизации")
+            return
+        }
+
+        viewModel.setLoading(true)
+        viewModel.clearError()
+        binding.progressBar.visibility = View.VISIBLE
+        binding.tvError.visibility = View.GONE
+
+        // Загружаем студентов
+        loadStudents(token)
+
+        // Загружаем историю
+        loadHistory(token)
+    }
+
+    private fun loadStudents(token: String) {
+        ApiClient.apiService.getStudents("Bearer $token")
+            .enqueue(object : Callback<StudentsResponse> {
+                override fun onResponse(
+                    call: Call<StudentsResponse>,
+                    response: Response<StudentsResponse>
+                ) {
+                    if (response.isSuccessful && response.body()?.success == true) {
+                        val students = response.body()?.data ?: emptyList()
+                        viewModel.setStudents(students)
+                    }
+                }
+
+                override fun onFailure(call: Call<StudentsResponse>, t: Throwable) {
+                    // Не показываем ошибку, просто загружаем историю
+                }
+            })
+    }
+
+    private fun loadHistory(token: String) {
+        ApiClient.apiService.getHistory("Bearer $token")
+            .enqueue(object : Callback<HistoryResponse> {
+                override fun onResponse(
+                    call: Call<HistoryResponse>,
+                    response: Response<HistoryResponse>
+                ) {
+                    viewModel.setLoading(false)
+                    binding.progressBar.visibility = View.GONE
+
+                    if (response.isSuccessful && response.body()?.success == true) {
+                        val items = response.body()?.data ?: emptyList()
+                        viewModel.setHistoryItems(items)
+                        adapter.updateData(items)
+                        binding.tvTotalCount.text = "Всего: ${items.size}"
+
+                        if (items.isEmpty()) {
+                            binding.rvHistory.visibility = View.GONE
+                            binding.tvEmpty.visibility = View.VISIBLE
+                            binding.tvEmpty.text = "Нет записей в истории"
+                        } else {
+                            binding.rvHistory.visibility = View.VISIBLE
+                            binding.tvEmpty.visibility = View.GONE
+                        }
+                    } else {
+                        when (response.code()) {
+                            401 -> showError("Сессия истекла. Войдите заново.")
+                            else -> showError("Ошибка загрузки: ${response.code()}")
+                        }
+                    }
+                }
+
+                override fun onFailure(call: Call<HistoryResponse>, t: Throwable) {
+                    viewModel.setLoading(false)
+                    binding.progressBar.visibility = View.GONE
+                    showError("Нет подключения к серверу: ${t.message}")
+                }
+            })
+    }
+
+    private fun showError(message: String) {
+        binding.tvError.text = message
+        binding.tvError.visibility = View.VISIBLE
+        binding.rvHistory.visibility = View.GONE
+        binding.tvEmpty.visibility = View.GONE
     }
 
     private fun showStudentFilterDialog() {
         val students = viewModel.getAvailableStudents()
-        val studentNames = students.map { it.fullName }.toTypedArray()
+        if (students.isEmpty()) {
+            Toast.makeText(requireContext(), "Нет студентов для фильтрации", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val studentNames = students.map { it.full_name }.toTypedArray()
         val studentIds = students.map { it.id }.toIntArray()
 
         AlertDialog.Builder(requireContext())
@@ -81,7 +174,7 @@ class HistoryFragment : Fragment() {
                 val student = students[which]
                 viewModel.filterByStudent(student.id)
                 updateFilterLabels()
-                showToast("Фильтр по курсанту: ${student.fullName}")
+                Toast.makeText(requireContext(), "Фильтр по: ${student.full_name}", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Отмена", null)
             .show()
@@ -91,16 +184,12 @@ class HistoryFragment : Fragment() {
         val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
         val calendar = Calendar.getInstance()
 
-        // Создаем список дат за последние 14 дней
+        // Создаем список дат за последние 30 дней
         val dates = mutableListOf<String>()
-        for (i in 0 until 14) {
+        for (i in 0 until 30) {
             calendar.time = Date()
             calendar.add(Calendar.DAY_OF_YEAR, -i)
-            val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
-            // Пропускаем выходные
-            if (dayOfWeek != Calendar.SATURDAY && dayOfWeek != Calendar.SUNDAY) {
-                dates.add(dateFormat.format(calendar.time))
-            }
+            dates.add(dateFormat.format(calendar.time))
         }
 
         AlertDialog.Builder(requireContext())
@@ -109,42 +198,27 @@ class HistoryFragment : Fragment() {
                 val selectedDate = dates[which]
                 viewModel.filterByDate(selectedDate)
                 updateFilterLabels()
-                showToast("Фильтр по дате: $selectedDate")
+                Toast.makeText(requireContext(), "Фильтр по дате: $selectedDate", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Отмена", null)
             .show()
     }
 
     private fun updateFilterLabels() {
-        // Можно обновить текст кнопок или добавить индикатор фильтра
-        // Пока просто показываем количество записей
-    }
-
-    private fun observeData() {
+        // Наблюдаем за изменениями в адаптере
         viewModel.filteredItems.observe(viewLifecycleOwner) { items ->
             adapter.updateData(items)
-            updateEmptyState(items.isEmpty())
-        }
+            binding.tvTotalCount.text = "Всего: ${items.size}"
 
-        viewModel.allItems.observe(viewLifecycleOwner) { allItems ->
-            // Обновляем счетчик
-            binding.tvTotalCount.text = "Всего: ${allItems.size}"
+            if (items.isEmpty()) {
+                binding.rvHistory.visibility = View.GONE
+                binding.tvEmpty.visibility = View.VISIBLE
+                binding.tvEmpty.text = "Нет записей по выбранным фильтрам"
+            } else {
+                binding.rvHistory.visibility = View.VISIBLE
+                binding.tvEmpty.visibility = View.GONE
+            }
         }
-    }
-
-    private fun updateEmptyState(isEmpty: Boolean) {
-        if (isEmpty) {
-            binding.rvHistory.visibility = View.GONE
-            binding.tvEmpty.visibility = View.VISIBLE
-            binding.tvEmpty.text = "Нет записей\n\nПопробуйте изменить фильтры"
-        } else {
-            binding.rvHistory.visibility = View.VISIBLE
-            binding.tvEmpty.visibility = View.GONE
-        }
-    }
-
-    private fun showToast(message: String) {
-        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
     }
 
     override fun onDestroyView() {

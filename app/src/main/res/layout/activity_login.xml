@@ -5,28 +5,23 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="24dp"
-    android:gravity="center">
-
-    <ImageView
-        android:layout_width="120dp"
-        android:layout_height="120dp"
-        android:src="@drawable/dosaaf"
-        android:layout_marginBottom="32dp" />
+    android:gravity="center"
+    android:background="@color/white">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="ДОСААФ"
-        android:textSize="28sp"
+        android:textSize="32sp"
         android:textStyle="bold"
-        android:layout_marginBottom="8dp" />
+        android:textColor="@color/black" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Инструктор"
         android:textSize="18sp"
-        android:textColor="@android:color/darker_gray"
+        android:textColor="@color/gray_600"
         android:layout_marginBottom="48dp" />
 
     <com.google.android.material.textfield.TextInputLayout
@@ -39,7 +34,7 @@
             android:id="@+id/etLogin"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Логин"
+            android:hint="Логин (email)"
             android:inputType="textEmailAddress" />
 
     </com.google.android.material.textfield.TextInputLayout>
@@ -65,7 +60,6 @@
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:text="Войти"
-        android:textSize="16sp"
         app:cornerRadius="8dp" />
 
 </LinearLayout>

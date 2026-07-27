@@ -38,12 +38,12 @@ class StudentAdapter(
         fun bind(student: Student) {
             binding.apply {
                 ivStudentAvatar.setImageResource(R.drawable.ic_student_default)
-                tvStudentName.text = student.fullName
+                tvStudentName.text = student.full_name
                 tvStudentPhone.text = student.phone
-                tvStudentCategory.text = "Категория: ${student.category}"  // Добавлено
+                tvStudentCategory.text = "Категория: ${student.category}"
 
-                val progressPercent = if (student.totalHours > 0) {
-                    (student.progressHours.toFloat() / student.totalHours * 100).toInt()
+                val progressPercent = if (student.total_hours > 0) {
+                    (student.progress_hours.toFloat() / student.total_hours * 100).toInt()
                 } else {
                     0
                 }

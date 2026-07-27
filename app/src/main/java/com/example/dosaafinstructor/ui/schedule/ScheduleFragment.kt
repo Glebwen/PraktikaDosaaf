@@ -1,6 +1,7 @@
 package com.example.dosaafinstructor.ui.schedule
 
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -13,15 +14,21 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.dosaafinstructor.R
+import com.example.dosaafinstructor.data.models.BaseResponse
 import com.example.dosaafinstructor.data.models.Slot
-import com.example.dosaafinstructor.data.models.SlotStatus
+import com.example.dosaafinstructor.data.models.SlotsResponse
 import com.example.dosaafinstructor.data.models.Student
+import com.example.dosaafinstructor.data.models.UpdateSlotRequest
+import com.example.dosaafinstructor.data.network.ApiClient
 import com.example.dosaafinstructor.databinding.FragmentScheduleBinding
 import com.example.dosaafinstructor.databinding.DialogSlotManagementBinding
+import com.example.dosaafinstructor.ui.auth.LoginActivity
+import com.example.dosaafinstructor.utils.TokenManager
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
+import java.util.*
 
 class ScheduleFragment : Fragment() {
 
@@ -30,6 +37,7 @@ class ScheduleFragment : Fragment() {
 
     private lateinit var viewModel: ScheduleViewModel
     private lateinit var adapter: SlotAdapter
+    private lateinit var tokenManager: TokenManager
     private var currentDate = Date()
     private var currentDialog: AlertDialog? = null
 
@@ -45,11 +53,16 @@ class ScheduleFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        viewModel = ViewModelProvider(this)[ScheduleViewModel::class.java]
+        tokenManager = TokenManager(requireContext())
+
+        val factory = ScheduleViewModelFactory(requireContext())
+        viewModel = ViewModelProvider(this, factory).get(ScheduleViewModel::class.java)
 
         setupRecyclerView()
         setupCalendar()
         observeData()
+
+        loadSlotsForDate(currentDate)
     }
 
     private fun setupRecyclerView() {
@@ -71,7 +84,7 @@ class ScheduleFragment : Fragment() {
             calendar.add(Calendar.DAY_OF_YEAR, -1)
             currentDate = calendar.time
             updateDateDisplay()
-            viewModel.loadSlotsForDate(currentDate)
+            loadSlotsForDate(currentDate)
         }
 
         binding.btnNextDay.setOnClickListener {
@@ -80,13 +93,13 @@ class ScheduleFragment : Fragment() {
             calendar.add(Calendar.DAY_OF_YEAR, 1)
             currentDate = calendar.time
             updateDateDisplay()
-            viewModel.loadSlotsForDate(currentDate)
+            loadSlotsForDate(currentDate)
         }
 
         binding.btnToday.setOnClickListener {
             currentDate = Date()
             updateDateDisplay()
-            viewModel.loadSlotsForDate(currentDate)
+            loadSlotsForDate(currentDate)
         }
     }
 
@@ -98,7 +111,61 @@ class ScheduleFragment : Fragment() {
     private fun observeData() {
         viewModel.slots.observe(viewLifecycleOwner) { slots ->
             adapter.updateData(slots)
+            if (slots.isEmpty()) {
+                binding.tvEmpty.visibility = View.VISIBLE
+                binding.rvSlots.visibility = View.GONE
+            } else {
+                binding.tvEmpty.visibility = View.GONE
+                binding.rvSlots.visibility = View.VISIBLE
+            }
         }
+    }
+
+    private fun loadSlotsForDate(date: Date) {
+        val token = tokenManager.getToken()
+        if (token == null) {
+            Toast.makeText(requireContext(), "Ошибка авторизации", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val dateStr = dateFormat.format(date)
+
+        binding.progressBar.visibility = View.VISIBLE
+
+        ApiClient.apiService.getSlots("Bearer $token", dateStr)
+            .enqueue(object : Callback<SlotsResponse> {
+                override fun onResponse(
+                    call: Call<SlotsResponse>,
+                    response: Response<SlotsResponse>
+                ) {
+                    binding.progressBar.visibility = View.GONE
+
+                    if (response.isSuccessful && response.body()?.success == true) {
+                        val slots = response.body()?.data ?: emptyList()
+                        viewModel.setSlots(slots)
+                    } else if (response.code() == 401) {
+                        // Токен устарел
+                        Toast.makeText(requireContext(), "Сессия истекла", Toast.LENGTH_SHORT).show()
+                        navigateToLogin()
+                    } else {
+                        Toast.makeText(
+                            requireContext(),
+                            "Ошибка загрузки: ${response.code()}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+
+                override fun onFailure(call: Call<SlotsResponse>, t: Throwable) {
+                    binding.progressBar.visibility = View.GONE
+                    Toast.makeText(
+                        requireContext(),
+                        "Ошибка сети: ${t.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            })
     }
 
     private fun showSlotManagementDialog(slot: Slot) {
@@ -107,22 +174,23 @@ class ScheduleFragment : Fragment() {
         )
 
         // Заполняем информацию
-        dialogBinding.tvSlotTime.text = "${slot.startTime} - ${slot.endTime}"
-        dialogBinding.tvSlotVehicle.text = "${slot.vehicleName} (Категория: ${getVehicleCategory(slot.vehicleId)})"
+        dialogBinding.tvSlotTime.text = "${slot.start_time} - ${slot.end_time}"
+        dialogBinding.tvSlotVehicle.text = "${slot.brand} ${slot.model} (Категория: ${slot.vehicle_category ?: "B"})"
 
         val statusText = when (slot.status) {
-            SlotStatus.FREE -> "Свободен"
-            SlotStatus.BOOKED -> "Забронирован"
-            SlotStatus.COMPLETED -> "Проведено"
-            SlotStatus.CANCELLED -> "Отменено"
-            SlotStatus.NO_SHOW_UNRESOLVED -> "Неявка (не урегулирована)"
-            SlotStatus.NO_SHOW_RESOLVED -> "Неявка (урегулирована)"
+            "free" -> "Свободен"
+            "booked" -> "Забронирован"
+            "completed" -> "Проведено"
+            "cancelled" -> "Отменено"
+            "no_show_unresolved" -> "Неявка (не урегулирована)"
+            "no_show_resolved" -> "Неявка (урегулирована)"
+            else -> slot.status
         }
         dialogBinding.tvSlotStatus.text = "Статус: $statusText"
 
-        if (slot.studentName != null && slot.status != SlotStatus.FREE && slot.status != SlotStatus.CANCELLED) {
-            val studentCategory = getStudentCategory(slot.studentId)
-            dialogBinding.tvSlotStudent.text = "Курсант: ${slot.studentName} (Категория: $studentCategory)"
+        if (slot.student_name != null && slot.status != "free" && slot.status != "cancelled") {
+            val studentCategory = getStudentCategory(slot.student_id)
+            dialogBinding.tvSlotStudent.text = "Курсант: ${slot.student_name} (Категория: $studentCategory)"
             dialogBinding.tvSlotStudent.visibility = View.VISIBLE
         } else {
             dialogBinding.tvSlotStudent.visibility = View.GONE
@@ -133,51 +201,42 @@ class ScheduleFragment : Fragment() {
         buttonsContainer.removeAllViews()
 
         when (slot.status) {
-            SlotStatus.FREE -> {
+            "free" -> {
                 addButton(buttonsContainer, "Назначить курсанта", R.color.purple_500) {
                     showStudentSelectionDialog(slot)
                 }
             }
-            SlotStatus.BOOKED -> {
+            "booked" -> {
                 addButton(buttonsContainer, "Проведено", R.color.green) {
-                    viewModel.updateSlotStatus(slot, SlotStatus.COMPLETED)
-                    showToast("Занятие проведено")
-                    currentDialog?.dismiss()
+                    updateSlotStatus(slot, "completed")
                 }
                 addButton(buttonsContainer, "Неявка", R.color.orange) {
-                    viewModel.updateSlotStatus(slot, SlotStatus.NO_SHOW_UNRESOLVED)
-                    showToast("Отмечена неявка")
-                    currentDialog?.dismiss()
+                    updateSlotStatus(slot, "no_show_unresolved")
                 }
                 addButton(buttonsContainer, "Отменить", R.color.red) {
-                    viewModel.updateSlotStatus(slot, SlotStatus.CANCELLED)
-                    showToast("Слот отменен")
-                    currentDialog?.dismiss()
+                    updateSlotStatus(slot, "cancelled")
                 }
             }
-            SlotStatus.COMPLETED -> {
+            "completed" -> {
                 addButton(buttonsContainer, "Занятие проведено", R.color.gray_600, false) {}
             }
-            SlotStatus.CANCELLED -> {
+            "cancelled" -> {
                 addButton(buttonsContainer, "Освободить слот", R.color.green) {
-                    viewModel.updateSlotStatus(slot, SlotStatus.FREE)
-                    showToast("Слот освобожден")
-                    currentDialog?.dismiss()
+                    updateSlotStatus(slot, "free")
                 }
             }
-            SlotStatus.NO_SHOW_UNRESOLVED -> {
+            "no_show_unresolved" -> {
                 addButton(buttonsContainer, "Урегулировать", R.color.green) {
-                    viewModel.updateSlotStatus(slot, SlotStatus.NO_SHOW_RESOLVED)
-                    showToast("Неявка урегулирована")
-                    currentDialog?.dismiss()
+                    updateSlotStatus(slot, "no_show_resolved")
                 }
             }
-            SlotStatus.NO_SHOW_RESOLVED -> {
+            "no_show_resolved" -> {
                 addButton(buttonsContainer, "Освободить слот", R.color.green) {
-                    viewModel.updateSlotStatus(slot, SlotStatus.FREE)
-                    showToast("Слот освобожден")
-                    currentDialog?.dismiss()
+                    updateSlotStatus(slot, "free")
                 }
+            }
+            else -> {
+                addButton(buttonsContainer, "Статус: ${slot.status}", R.color.gray_600, false) {}
             }
         }
 
@@ -190,6 +249,46 @@ class ScheduleFragment : Fragment() {
             .create()
 
         currentDialog?.show()
+    }
+
+    private fun updateSlotStatus(slot: Slot, newStatus: String) {
+        val token = tokenManager.getToken()
+        if (token == null) {
+            Toast.makeText(requireContext(), "Ошибка авторизации", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        binding.progressBar.visibility = View.VISIBLE
+
+        val request = UpdateSlotRequest(
+            slot_id = slot.id,
+            status = newStatus
+        )
+
+        ApiClient.apiService.updateSlotStatus("Bearer $token", request)
+            .enqueue(object : Callback<BaseResponse> {
+                override fun onResponse(
+                    call: Call<BaseResponse>,
+                    response: Response<BaseResponse>
+                ) {
+                    binding.progressBar.visibility = View.GONE
+
+                    if (response.isSuccessful && response.body()?.success == true) {
+                        // Обновляем локально
+                        viewModel.updateSlotStatus(slot, newStatus)
+                        showToast(response.body()?.message ?: "Статус обновлен")
+                        currentDialog?.dismiss()
+                    } else {
+                        val message = response.body()?.message ?: "Ошибка: ${response.code()}"
+                        showToast(message)
+                    }
+                }
+
+                override fun onFailure(call: Call<BaseResponse>, t: Throwable) {
+                    binding.progressBar.visibility = View.GONE
+                    showToast("Ошибка сети: ${t.message}")
+                }
+            })
     }
 
     private fun addButton(
@@ -219,11 +318,15 @@ class ScheduleFragment : Fragment() {
 
     private fun showStudentSelectionDialog(slot: Slot) {
         // Получаем категорию автомобиля
-        val vehicleCategory = getVehicleCategory(slot.vehicleId)
+        val vehicleCategory = slot.vehicle_category ?: "B"
 
-        // Получаем всех курсантов, у которых категория совпадает с категорией автомобиля
+        // Получаем ТОЛЬКО курсантов текущего инструктора
         val allStudents = viewModel.getAvailableStudents()
-        val availableStudents = allStudents.filter { it.category == vehicleCategory }
+
+        // Фильтруем по категории и по инструктору
+        val availableStudents = allStudents.filter {
+            it.category == vehicleCategory && it.instructor_id == viewModel.getCurrentInstructorId()
+        }
 
         if (availableStudents.isEmpty()) {
             Toast.makeText(
@@ -236,16 +339,14 @@ class ScheduleFragment : Fragment() {
 
         // Формируем список с отображением ФИО и категории
         val studentNames = availableStudents.map {
-            "${it.fullName} (Категория: ${it.category})"
+            "${it.full_name} (Категория: ${it.category})"
         }.toTypedArray()
 
         AlertDialog.Builder(requireContext())
             .setTitle("Выберите курсанта (Категория: $vehicleCategory)")
             .setItems(studentNames) { _, which ->
                 val selectedStudent = availableStudents[which]
-                viewModel.assignStudentToSlot(slot, selectedStudent)
-                showToast("Курсант ${selectedStudent.fullName} назначен")
-                currentDialog?.dismiss()
+                assignStudentToSlot(slot, selectedStudent)
             }
             .setNegativeButton("Отмена") { dialog, _ ->
                 dialog.dismiss()
@@ -253,9 +354,45 @@ class ScheduleFragment : Fragment() {
             .show()
     }
 
-    private fun getVehicleCategory(vehicleId: Int): String {
-        val vehicle = viewModel.vehicles.value?.find { it.id == vehicleId }
-        return vehicle?.category ?: "B"
+    private fun assignStudentToSlot(slot: Slot, student: Student) {
+        val token = tokenManager.getToken()
+        if (token == null) {
+            Toast.makeText(requireContext(), "Ошибка авторизации", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        binding.progressBar.visibility = View.VISIBLE
+
+        val request = UpdateSlotRequest(
+            slot_id = slot.id,
+            status = "booked",
+            student_id = student.id
+        )
+
+        ApiClient.apiService.updateSlotStatus("Bearer $token", request)
+            .enqueue(object : Callback<BaseResponse> {
+                override fun onResponse(
+                    call: Call<BaseResponse>,
+                    response: Response<BaseResponse>
+                ) {
+                    binding.progressBar.visibility = View.GONE
+
+                    if (response.isSuccessful && response.body()?.success == true) {
+                        // Обновляем локально
+                        viewModel.assignStudentToSlot(slot, student)
+                        showToast("Курсант ${student.full_name} назначен")
+                        currentDialog?.dismiss()
+                    } else {
+                        val message = response.body()?.message ?: "Ошибка: ${response.code()}"
+                        showToast(message)
+                    }
+                }
+
+                override fun onFailure(call: Call<BaseResponse>, t: Throwable) {
+                    binding.progressBar.visibility = View.GONE
+                    showToast("Ошибка сети: ${t.message}")
+                }
+            })
     }
 
     private fun getStudentCategory(studentId: Int?): String {
@@ -268,10 +405,19 @@ class ScheduleFragment : Fragment() {
         Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
     }
 
+    private fun navigateToLogin() {
+        val intent = Intent(requireContext(), LoginActivity::class.java)
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        startActivity(intent)
+        requireActivity().finish()
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         currentDialog?.dismiss()
         currentDialog = null
         _binding = null
     }
+
+
 }

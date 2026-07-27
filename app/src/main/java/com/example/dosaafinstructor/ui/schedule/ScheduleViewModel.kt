@@ -1,17 +1,19 @@
 package com.example.dosaafinstructor.ui.schedule
 
+import android.content.Context
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import com.example.dosaafinstructor.R
 import com.example.dosaafinstructor.data.models.Slot
-import com.example.dosaafinstructor.data.models.SlotStatus
 import com.example.dosaafinstructor.data.models.Student
-import com.example.dosaafinstructor.data.models.Vehicle
-import java.text.SimpleDateFormat
-import java.util.*
+import com.example.dosaafinstructor.data.models.StudentsResponse
+import com.example.dosaafinstructor.data.network.ApiClient
+import com.example.dosaafinstructor.utils.TokenManager
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
-class ScheduleViewModel : ViewModel() {
+class ScheduleViewModel(private val context: Context) : ViewModel() {
 
     private val _slots = MutableLiveData<List<Slot>>()
     val slots: LiveData<List<Slot>> = _slots
@@ -19,78 +21,69 @@ class ScheduleViewModel : ViewModel() {
     private val _students = MutableLiveData<List<Student>>()
     val students: LiveData<List<Student>> = _students
 
-    private val _vehicles = MutableLiveData<List<Vehicle>>()
-    val vehicles: LiveData<List<Vehicle>> = _vehicles
+    private val _isLoading = MutableLiveData<Boolean>()
+    val isLoading: LiveData<Boolean> = _isLoading
+
+    private val _errorMessage = MutableLiveData<String>()
+    val errorMessage: LiveData<String> = _errorMessage
+
+    private var currentInstructorId: Int = 0
 
     init {
-        loadMockData()
-        loadSlotsForDate(Date())
+        val tokenManager = TokenManager(context)
+        currentInstructorId = tokenManager.getInstructorId()
+
+        // Загружаем студентов из API
+        loadStudentsFromApi()
     }
 
-    private fun loadMockData() {
-        // Мок-данные автомобилей с категориями
-        val mockVehicles = listOf(
-            Vehicle(1, "Lada", "Vesta", "B", "МКПП", "А123ВС 77", R.drawable.ic_car_sedan),
-            Vehicle(2, "Toyota", "Camry", "B", "АКПП", "Х987ОК 99", R.drawable.ic_car_sedan),
-            Vehicle(3, "ГАЗ", "ГАЗель Next", "C", "МКПП", "М456УН 50", R.drawable.ic_car_truck)
-        )
-        _vehicles.value = mockVehicles
-
-        // Мок-данные курсантов с категориями
-        val mockStudents = listOf(
-            Student(1, "Иванов Иван Иванович", Date(), "+7 (999) 123-45-67", "ivanov@mail.ru", "B", 12, 56, Date(), 1),
-            Student(2, "Петрова Анна Сергеевна", Date(), "+7 (888) 234-56-78", "petrova@mail.ru", "B", 30, 56, Date(), 1),
-            Student(3, "Сидоров Алексей Дмитриевич", Date(), "+7 (777) 345-67-89", "sidorov@mail.ru", "C", 8, 60, Date(), 1),
-            Student(4, "Козлова Екатерина Павловна", Date(), "+7 (666) 456-78-90", "kozlova@mail.ru", "B", 45, 56, Date(), 1),
-            // Добавим курсанта с категорией C для теста
-            Student(5, "Михайлов Петр Сергеевич", Date(), "+7 (555) 567-89-01", "mikhailov@mail.ru", "C", 15, 60, Date(), 1)
-        )
-        _students.value = mockStudents
+    fun getCurrentInstructorId(): Int {
+        return currentInstructorId
     }
 
-    fun loadSlotsForDate(date: Date) {
-        val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
-        val dateStr = dateFormat.format(date)
+    private fun loadStudentsFromApi() {
+        val tokenManager = TokenManager(context)
+        val token = tokenManager.getToken()
 
-        val calendar = Calendar.getInstance()
-        calendar.time = date
-        val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
-
-        val vehicles = _vehicles.value ?: return
-        val selectedVehicle = when (dayOfWeek) {
-            Calendar.MONDAY -> vehicles[0]  // Lada Vesta (B)
-            Calendar.TUESDAY -> vehicles[1] // Toyota Camry (B)
-            Calendar.WEDNESDAY -> vehicles[0] // Lada Vesta (B)
-            Calendar.THURSDAY -> vehicles[1] // Toyota Camry (B)
-            Calendar.FRIDAY -> vehicles[2] // ГАЗель (C)
-            else -> vehicles[0]
+        if (token == null) {
+            _errorMessage.value = "Ошибка авторизации. Войдите заново."
+            return
         }
 
-        val timeSlots = listOf(
-            "09:00" to "11:00",
-            "11:00" to "13:00",
-            "14:00" to "16:00",
-            "16:00" to "18:00"
-        )
+        _isLoading.value = true
+        _errorMessage.value = null
 
-        val mockSlots = timeSlots.mapIndexed { index, (start, end) ->
-            Slot(
-                id = index + 1,
-                date = dateStr,
-                startTime = start,
-                endTime = end,
-                vehicleId = selectedVehicle.id,
-                vehicleName = "${selectedVehicle.brand} ${selectedVehicle.model}",
-                studentId = null,
-                studentName = null,
-                status = SlotStatus.FREE
-            )
-        }
+        ApiClient.apiService.getStudents("Bearer $token")
+            .enqueue(object : Callback<StudentsResponse> {
+                override fun onResponse(
+                    call: Call<StudentsResponse>,
+                    response: Response<StudentsResponse>
+                ) {
+                    _isLoading.value = false
 
-        _slots.value = mockSlots
+                    if (response.isSuccessful && response.body()?.success == true) {
+                        val students = response.body()?.data ?: emptyList()
+                        _students.value = students
+                    } else {
+                        when (response.code()) {
+                            401 -> _errorMessage.value = "Сессия истекла. Войдите заново."
+                            else -> _errorMessage.value = "Ошибка загрузки студентов: ${response.code()}"
+                        }
+                    }
+                }
+
+                override fun onFailure(call: Call<StudentsResponse>, t: Throwable) {
+                    _isLoading.value = false
+                    _errorMessage.value = "Нет подключения к серверу: ${t.message}"
+                }
+            })
     }
 
-    fun updateSlotStatus(slot: Slot, newStatus: SlotStatus) {
+    fun setSlots(slots: List<Slot>) {
+        _slots.value = slots
+    }
+
+    fun updateSlotStatus(slot: Slot, newStatus: String) {
         val currentSlots = _slots.value?.toMutableList() ?: return
         val index = currentSlots.indexOfFirst { it.id == slot.id }
         if (index != -1) {
@@ -104,16 +97,11 @@ class ScheduleViewModel : ViewModel() {
         val currentSlots = _slots.value?.toMutableList() ?: return
         val index = currentSlots.indexOfFirst { it.id == slot.id }
         if (index != -1) {
-            // Проверяем соответствие категорий
-            val vehicle = _vehicles.value?.find { it.id == slot.vehicleId }
-            if (vehicle?.category != student.category) {
-                return // Не даем записать, если категории не совпадают
-            }
-
             val updatedSlot = currentSlots[index].copy(
-                status = SlotStatus.BOOKED,
-                studentId = student.id,
-                studentName = student.fullName
+                status = "booked",
+                student_id = student.id,
+                student_name = student.full_name,
+                student_category = student.category
             )
             currentSlots[index] = updatedSlot
             _slots.value = currentSlots
@@ -122,5 +110,9 @@ class ScheduleViewModel : ViewModel() {
 
     fun getAvailableStudents(): List<Student> {
         return _students.value ?: emptyList()
+    }
+
+    fun refreshStudents() {
+        loadStudentsFromApi()
     }
 }

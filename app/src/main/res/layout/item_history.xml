@@ -14,7 +14,6 @@
         android:orientation="horizontal"
         android:padding="16dp">
 
-        <!-- Статус иконка слева -->
         <ImageView
             android:id="@+id/ivStatusIcon"
             android:layout_width="40dp"
@@ -24,14 +23,12 @@
             android:contentDescription="Статус"
             android:layout_marginEnd="16dp" />
 
-        <!-- Информация -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <!-- Дата и время -->
             <TextView
                 android:id="@+id/tvDateTime"
                 android:layout_width="wrap_content"
@@ -41,7 +38,6 @@
                 android:textStyle="bold"
                 android:textColor="@color/black" />
 
-            <!-- Курсант -->
             <TextView
                 android:id="@+id/tvStudent"
                 android:layout_width="wrap_content"
@@ -49,9 +45,9 @@
                 android:text="Иванов Иван Иванович"
                 android:textSize="15sp"
                 android:textColor="@color/black"
-                android:layout_marginTop="2dp" />
+                android:layout_marginTop="2dp"
+                android:visibility="gone" />
 
-            <!-- Автомобиль -->
             <TextView
                 android:id="@+id/tvVehicle"
                 android:layout_width="wrap_content"
@@ -61,7 +57,15 @@
                 android:textColor="@color/gray_600"
                 android:layout_marginTop="2dp" />
 
-            <!-- Статус -->
+            <TextView
+                android:id="@+id/tvChangeText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Изменен статус"
+                android:textSize="13sp"
+                android:textColor="@color/gray_600"
+                android:layout_marginTop="2dp" />
+
             <TextView
                 android:id="@+id/tvStatus"
                 android:layout_width="wrap_content"

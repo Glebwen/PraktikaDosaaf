@@ -35,10 +35,12 @@ class VehicleAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(vehicle: Vehicle) {
-            binding.ivVehicleIcon.setImageResource(vehicle.iconRes)
-            binding.tvVehicleTitle.text = "${vehicle.brand} ${vehicle.model}"
-            binding.tvVehicleDetails.text = "Категория: ${vehicle.category} • ${vehicle.transmission}"
-            binding.tvLicensePlate.text = vehicle.licensePlate
+            binding.apply {
+                ivVehicleIcon.setImageResource(vehicle.getIconForCategory())
+                tvVehicleTitle.text = "${vehicle.brand} ${vehicle.model}"
+                tvVehicleDetails.text = "Категория: ${vehicle.category} • ${vehicle.transmission}"
+                tvLicensePlate.text = vehicle.license_plate
+            }
         }
     }
 }

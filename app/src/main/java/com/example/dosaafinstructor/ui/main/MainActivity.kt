@@ -3,29 +3,31 @@ package com.example.dosaafinstructor.ui.main
 import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.navigation.findNavController
 import androidx.navigation.ui.setupWithNavController
 import com.example.dosaafinstructor.R
 import com.example.dosaafinstructor.databinding.ActivityMainBinding
 import com.example.dosaafinstructor.ui.auth.LoginActivity
+import com.example.dosaafinstructor.utils.TokenManager
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
-
+    private lateinit var tokenManager: TokenManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setupBottomNavigation()
+        tokenManager = TokenManager(this)
 
-        // Проверяем авторизацию
-        if (!isUserLoggedIn()) {
-            showLoginScreen()
+        // ✅ Проверяем авторизацию
+        if (!tokenManager.isLoggedIn()) {
+            navigateToLogin()
+            return
         }
+
+        setupBottomNavigation()
     }
 
     private fun setupBottomNavigation() {
@@ -33,15 +35,9 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNavigation.setupWithNavController(navController)
     }
 
-    private fun isUserLoggedIn(): Boolean {
-        // Проверка токена в SharedPreferences
-        val sharedPref = getSharedPreferences("app_prefs", MODE_PRIVATE)
-        return sharedPref.getString("auth_token", null) != null
-    }
-
-    private fun showLoginScreen() {
-        // Показываем экран логина
+    private fun navigateToLogin() {
         val intent = Intent(this, LoginActivity::class.java)
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         startActivity(intent)
         finish()
     }
