@@ -171,7 +171,9 @@ class HomeFragment : Fragment() {
 
             // Форматируем дату
             val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
-            val dateStr = dateFormat.format(SimpleDateFormat("yyyy-MM-dd").parse(slot.slot_date))
+            val dateStr = dateFormat.format(
+                SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(slot.slot_date) ?: Date()
+            )
 
             binding.tvNextLessonTime.text = "${dateStr} ${slot.start_time} - ${slot.end_time}"
             binding.tvNextLessonStudent.text = slot.student_name ?: "Курсант не назначен"

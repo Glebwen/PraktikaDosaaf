@@ -1,3 +1,73 @@
 <resources>
-    <string name="app_name">DosaafInstructor</string>
+    <string name="app_name">ДОСААФ Инструктор</string>
+
+    <!-- Главная -->
+    <string name="home_title">Главная</string>
+    <string name="logout">Выйти</string>
+    <string name="welcome">Добро пожаловать,</string>
+    <string name="statistics">Статистика</string>
+    <string name="students_count">Курсантов</string>
+    <string name="vehicles_count">Автомобилей</string>
+    <string name="next_lesson">Ближайшее занятие</string>
+    <string name="no_next_lesson">Нет ближайших занятий</string>
+    <string name="today_schedule">Расписание на сегодня</string>
+    <string name="no_lessons_today">Сегодня занятий нет</string>
+    <string name="loading">Загрузка...</string>
+    <string name="error">Ошибка</string>
+
+    <!-- Студенты -->
+    <string name="students_title">Мои курсанты</string>
+    <string name="students_count_label">Всего: %d курсантов</string>
+    <string name="no_students">Нет курсантов</string>
+    <string name="progress_label">Прогресс практики:</string>
+
+    <!-- Транспорт -->
+    <string name="vehicles_title">Мой транспорт</string>
+    <string name="no_vehicles">У вас нет автомобилей</string>
+
+    <!-- Расписание -->
+    <string name="schedule_title">Расписание</string>
+    <string name="slots_title">Слоты на день</string>
+    <string name="no_slots">Нет слотов на этот день</string>
+    <string name="prev_day">Предыдущий день</string>
+    <string name="next_day">Следующий день</string>
+    <string name="today">Сегодня</string>
+
+    <!-- История -->
+    <string name="history_title">История занятий</string>
+    <string name="total_label">Всего: 0</string>
+    <string name="filter_by_student">По курсанту</string>
+    <string name="filter_by_date">По дате</string>
+    <string name="clear_filters">Сброс</string>
+    <string name="no_history">Нет записей</string>
+    <string name="no_history_filters">Нет записей по выбранным фильтрам</string>
+
+    <!-- Статусы слотов -->
+    <string name="status_free">Свободен</string>
+    <string name="status_booked">Забронирован</string>
+    <string name="status_completed">Проведено</string>
+    <string name="status_cancelled">Отменено</string>
+    <string name="status_no_show_unresolved">Неявка (не урегулирована)</string>
+    <string name="status_no_show_resolved">Неявка (урегулирована)</string>
+
+    <!-- Кнопки действий -->
+    <string name="action_assign">Назначить курсанта</string>
+    <string name="action_complete">Проведено</string>
+    <string name="action_no_show">Неявка</string>
+    <string name="action_cancel">Отменить</string>
+    <string name="action_free">Освободить слот</string>
+    <string name="action_resolve">Урегулировать</string>
+    <string name="action_close">Закрыть</string>
+
+    <!-- Формы -->
+    <string name="email_hint">Логин (email)</string>
+    <string name="password_hint">Пароль</string>
+    <string name="login_button">Войти</string>
+    <string name="login_error">Неверный логин или пароль</string>
+
+    <!-- Диалоги -->
+    <string name="dialog_student_selection">Выберите курсанта</string>
+    <string name="dialog_student_selection_category">Выберите курсанта (Категория: %s)</string>
+    <string name="dialog_no_students">Нет курсантов, подходящих для этой категории (%s)</string>
+    <string name="dialog_date_selection">Выберите дату</string>
 </resources>

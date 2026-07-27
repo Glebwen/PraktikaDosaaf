@@ -41,7 +41,7 @@
             android:layout_weight="1"
             android:text="По курсанту"
             android:layout_marginEnd="4dp"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+            style="@style/OutlinedButton" />
 
         <Button
             android:id="@+id/btnFilterDate"
@@ -51,7 +51,7 @@
             android:text="По дате"
             android:layout_marginStart="4dp"
             android:layout_marginEnd="4dp"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+            style="@style/OutlinedButton" />
 
         <Button
             android:id="@+id/btnClearFilters"
@@ -59,7 +59,7 @@
             android:layout_height="wrap_content"
             android:text="Сброс"
             android:layout_marginStart="4dp"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+            style="@style/OutlinedButton" />
 
     </LinearLayout>
 

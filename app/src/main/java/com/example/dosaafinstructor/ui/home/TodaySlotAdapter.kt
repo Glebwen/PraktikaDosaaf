@@ -7,7 +7,6 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.example.dosaafinstructor.R
 import com.example.dosaafinstructor.data.models.Slot
-import com.example.dosaafinstructor.data.models.SlotStatus
 import com.example.dosaafinstructor.databinding.ItemTodaySlotBinding
 
 class TodaySlotAdapter(
